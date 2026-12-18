@@ -1,0 +1,6 @@
+{
+  "name": "StrawberryMC",
+  "description": "Official Christmas & Winter Wonderland hub for StrawberryMC — Cross-play Java & Bedrock Minecraft Network (strawberrymc.fun).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

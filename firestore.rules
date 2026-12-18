@@ -1,0 +1,397 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerOf(userId) {
+      return isVerifiedSignedIn() && request.auth.uid == userId;
+    }
+
+    function isSiteOwner() {
+      return isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/system/owner) &&
+        get(/databases/$(database)/documents/system/owner).data.ownerUid == request.auth.uid;
+    }
+
+    // Validation Helpers
+    function isValidOwnerClaim(data) {
+      return data.keys().hasAll(['ownerUid', 'ownerDisplayName', 'claimedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'ownerDisplayName', 'claimedAt']) &&
+        isValidId(data.ownerUid) &&
+        data.ownerDisplayName is string && data.ownerDisplayName.size() >= 1 && data.ownerDisplayName.size() <= 80 &&
+        data.claimedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.role in ['owner', 'member'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBrandMap(brand) {
+      return brand is map &&
+        brand.keys().hasAll([
+          'name', 'tagline', 'editionLabel', 'ip', 'bedrockPort', 'versions',
+          'playersOnline', 'discordOnline', 'discordInvite', 'discordUrl',
+          'supportUrl', 'storeUrl', 'logoPath', 'bannerPath'
+        ]) &&
+        brand.keys().hasOnly([
+          'name', 'tagline', 'editionLabel', 'ip', 'bedrockPort', 'versions',
+          'playersOnline', 'discordOnline', 'discordInvite', 'discordUrl',
+          'supportUrl', 'storeUrl', 'logoPath', 'bannerPath'
+        ]) &&
+        brand.name is string && brand.name.size() >= 1 && brand.name.size() <= 60 &&
+        brand.tagline is string && brand.tagline.size() <= 80 &&
+        brand.editionLabel is string && brand.editionLabel.size() <= 60 &&
+        brand.ip is string && brand.ip.size() >= 1 && brand.ip.size() <= 80 &&
+        brand.bedrockPort is string && brand.bedrockPort.size() <= 12 &&
+        brand.versions is string && brand.versions.size() <= 40 &&
+        (brand.playersOnline is int || brand.playersOnline is float) && brand.playersOnline >= 0 && brand.playersOnline <= 1000000 &&
+        (brand.discordOnline is int || brand.discordOnline is float) && brand.discordOnline >= 0 && brand.discordOnline <= 10000000 &&
+        brand.discordInvite is string && brand.discordInvite.size() <= 80 &&
+        brand.discordUrl is string && brand.discordUrl.size() <= 300 &&
+        brand.supportUrl is string && brand.supportUrl.size() <= 300 &&
+        brand.storeUrl is string && brand.storeUrl.size() <= 300 &&
+        brand.logoPath is string && brand.logoPath.size() <= 500 &&
+        brand.bannerPath is string && brand.bannerPath.size() <= 500;
+    }
+
+    function isValidThemeMap(theme) {
+      return theme is map &&
+        theme.keys().hasAll([
+          'primaryColor', 'secondaryColor', 'backgroundColor', 'surfaceColor',
+          'snowEnabledDefault', 'snowIntensity'
+        ]) &&
+        theme.keys().hasOnly([
+          'primaryColor', 'secondaryColor', 'backgroundColor', 'surfaceColor',
+          'snowEnabledDefault', 'snowIntensity'
+        ]) &&
+        theme.primaryColor is string && theme.primaryColor.size() <= 20 && theme.primaryColor.matches('^#[0-9a-fA-F]{6}$') &&
+        theme.secondaryColor is string && theme.secondaryColor.size() <= 20 && theme.secondaryColor.matches('^#[0-9a-fA-F]{6}$') &&
+        theme.backgroundColor is string && theme.backgroundColor.size() <= 20 && theme.backgroundColor.matches('^#[0-9a-fA-F]{6}$') &&
+        theme.surfaceColor is string && theme.surfaceColor.size() <= 20 && theme.surfaceColor.matches('^#[0-9a-fA-F]{6}$') &&
+        theme.snowEnabledDefault is bool &&
+        theme.snowIntensity in ['light', 'medium', 'blizzard'];
+    }
+
+    function isValidNavigationMap(nav) {
+      return nav is map &&
+        nav.keys().hasAll([
+          'homeLabel', 'rulesLabel', 'voteLabel', 'storeLabel', 'staffLabel', 'applyLabel',
+          'showRules', 'showVote', 'showStore', 'showStaff', 'showApply',
+          'heroBannerEnabled', 'storeShowcaseEnabled', 'joinGuideEnabled'
+        ]) &&
+        nav.keys().hasOnly([
+          'homeLabel', 'rulesLabel', 'voteLabel', 'storeLabel', 'staffLabel', 'applyLabel',
+          'showRules', 'showVote', 'showStore', 'showStaff', 'showApply',
+          'heroBannerEnabled', 'storeShowcaseEnabled', 'joinGuideEnabled'
+        ]) &&
+        nav.homeLabel is string && nav.homeLabel.size() <= 30 &&
+        nav.rulesLabel is string && nav.rulesLabel.size() <= 30 &&
+        nav.voteLabel is string && nav.voteLabel.size() <= 30 &&
+        nav.storeLabel is string && nav.storeLabel.size() <= 30 &&
+        nav.staffLabel is string && nav.staffLabel.size() <= 30 &&
+        nav.applyLabel is string && nav.applyLabel.size() <= 30 &&
+        nav.showRules is bool &&
+        nav.showVote is bool &&
+        nav.showStore is bool &&
+        nav.showStaff is bool &&
+        nav.showApply is bool &&
+        nav.heroBannerEnabled is bool &&
+        nav.storeShowcaseEnabled is bool &&
+        nav.joinGuideEnabled is bool;
+    }
+
+    function isValidHomeMap(home) {
+      return home is map &&
+        home.keys().hasAll([
+          'seasonBadge', 'heroTitle', 'heroSubtitle', 'primaryCtaPrefix', 'secondaryCtaLabel',
+          'storeEyebrow', 'storeTitle', 'storeDescription', 'storeHighlight1', 'storeHighlight2', 'storeCtaLabel',
+          'joinTitle', 'joinSubtitle', 'joinSupportCta', 'javaTitle', 'javaSteps', 'bedrockTitle', 'bedrockSteps'
+        ]) &&
+        home.keys().hasOnly([
+          'seasonBadge', 'heroTitle', 'heroSubtitle', 'primaryCtaPrefix', 'secondaryCtaLabel',
+          'storeEyebrow', 'storeTitle', 'storeDescription', 'storeHighlight1', 'storeHighlight2', 'storeCtaLabel',
+          'joinTitle', 'joinSubtitle', 'joinSupportCta', 'javaTitle', 'javaSteps', 'bedrockTitle', 'bedrockSteps'
+        ]) &&
+        home.seasonBadge is string && home.seasonBadge.size() <= 100 &&
+        home.heroTitle is string && home.heroTitle.size() <= 120 &&
+        home.heroSubtitle is string && home.heroSubtitle.size() <= 400 &&
+        home.primaryCtaPrefix is string && home.primaryCtaPrefix.size() <= 40 &&
+        home.secondaryCtaLabel is string && home.secondaryCtaLabel.size() <= 50 &&
+        home.storeEyebrow is string && home.storeEyebrow.size() <= 80 &&
+        home.storeTitle is string && home.storeTitle.size() <= 120 &&
+        home.storeDescription is string && home.storeDescription.size() <= 400 &&
+        home.storeHighlight1 is string && home.storeHighlight1.size() <= 100 &&
+        home.storeHighlight2 is string && home.storeHighlight2.size() <= 100 &&
+        home.storeCtaLabel is string && home.storeCtaLabel.size() <= 50 &&
+        home.joinTitle is string && home.joinTitle.size() <= 100 &&
+        home.joinSubtitle is string && home.joinSubtitle.size() <= 160 &&
+        home.joinSupportCta is string && home.joinSupportCta.size() <= 80 &&
+        home.javaTitle is string && home.javaTitle.size() <= 80 &&
+        home.javaSteps is list && home.javaSteps.size() <= 8 && (home.javaSteps.size() == 0 || home.javaSteps[0] is string) &&
+        home.bedrockTitle is string && home.bedrockTitle.size() <= 80 &&
+        home.bedrockSteps is list && home.bedrockSteps.size() <= 8 && (home.bedrockSteps.size() == 0 || home.bedrockSteps[0] is string);
+    }
+
+    function isValidFooterMap(footer) {
+      return footer is map &&
+        footer.keys().hasAll([
+          'playNowTitle', 'playNowDescription', 'linksTitle', 'storeTitle',
+          'storeDescription', 'storeCtaLabel', 'copyrightText', 'affiliationText'
+        ]) &&
+        footer.keys().hasOnly([
+          'playNowTitle', 'playNowDescription', 'linksTitle', 'storeTitle',
+          'storeDescription', 'storeCtaLabel', 'copyrightText', 'affiliationText'
+        ]) &&
+        footer.playNowTitle is string && footer.playNowTitle.size() <= 60 &&
+        footer.playNowDescription is string && footer.playNowDescription.size() <= 300 &&
+        footer.linksTitle is string && footer.linksTitle.size() <= 60 &&
+        footer.storeTitle is string && footer.storeTitle.size() <= 60 &&
+        footer.storeDescription is string && footer.storeDescription.size() <= 300 &&
+        footer.storeCtaLabel is string && footer.storeCtaLabel.size() <= 50 &&
+        footer.copyrightText is string && footer.copyrightText.size() <= 120 &&
+        footer.affiliationText is string && footer.affiliationText.size() <= 120;
+    }
+
+    function isValidRulesMap(rules) {
+      return rules is map &&
+        rules.keys().hasAll([
+          'pageTitle', 'pageSubtitle', 'overviewTitle', 'lastUpdated',
+          'intro', 'disclaimer', 'signOff', 'teamName', 'supportButtonText',
+          'minecraftRules', 'discordRules'
+        ]) &&
+        rules.keys().hasOnly([
+          'pageTitle', 'pageSubtitle', 'overviewTitle', 'lastUpdated',
+          'intro', 'disclaimer', 'signOff', 'teamName', 'supportButtonText',
+          'minecraftRules', 'discordRules'
+        ]) &&
+        rules.pageTitle is string && rules.pageTitle.size() <= 80 &&
+        rules.pageSubtitle is string && rules.pageSubtitle.size() <= 200 &&
+        rules.overviewTitle is string && rules.overviewTitle.size() <= 100 &&
+        rules.lastUpdated is string && rules.lastUpdated.size() <= 80 &&
+        rules.intro is string && rules.intro.size() <= 600 &&
+        rules.disclaimer is string && rules.disclaimer.size() <= 600 &&
+        rules.signOff is string && rules.signOff.size() <= 200 &&
+        rules.teamName is string && rules.teamName.size() <= 100 &&
+        rules.supportButtonText is string && rules.supportButtonText.size() <= 120 &&
+        rules.minecraftRules is list && rules.minecraftRules.size() <= 30 && (rules.minecraftRules.size() == 0 || rules.minecraftRules[0] is map) &&
+        rules.discordRules is list && rules.discordRules.size() <= 30 && (rules.discordRules.size() == 0 || rules.discordRules[0] is map);
+    }
+
+    function isValidVoteMap(vote) {
+      return vote is map &&
+        vote.keys().hasAll([
+          'pageTitle', 'pageSubtitle', 'bannerTitle', 'bannerDescription',
+          'milestone4Label', 'milestone6Label', 'portals'
+        ]) &&
+        vote.keys().hasOnly([
+          'pageTitle', 'pageSubtitle', 'bannerTitle', 'bannerDescription',
+          'milestone4Label', 'milestone6Label', 'portals'
+        ]) &&
+        vote.pageTitle is string && vote.pageTitle.size() <= 100 &&
+        vote.pageSubtitle is string && vote.pageSubtitle.size() <= 240 &&
+        vote.bannerTitle is string && vote.bannerTitle.size() <= 140 &&
+        vote.bannerDescription is string && vote.bannerDescription.size() <= 260 &&
+        vote.milestone4Label is string && vote.milestone4Label.size() <= 100 &&
+        vote.milestone6Label is string && vote.milestone6Label.size() <= 100 &&
+        vote.portals is list && vote.portals.size() <= 12 && (vote.portals.size() == 0 || vote.portals[0] is map);
+    }
+
+    function isValidStaffMap(staff) {
+      return staff is map &&
+        staff.keys().hasAll(['pageTitle', 'pageSubtitle', 'groups']) &&
+        staff.keys().hasOnly(['pageTitle', 'pageSubtitle', 'groups']) &&
+        staff.pageTitle is string && staff.pageTitle.size() <= 100 &&
+        staff.pageSubtitle is string && staff.pageSubtitle.size() <= 240 &&
+        staff.groups is list && staff.groups.size() <= 12 && (staff.groups.size() == 0 || staff.groups[0] is map);
+    }
+
+    function isValidApplyMap(apply) {
+      return apply is map &&
+        apply.keys().hasAll(['hubTitle', 'hubDescription', 'closedMessage', 'tracks']) &&
+        apply.keys().hasOnly(['hubTitle', 'hubDescription', 'closedMessage', 'tracks']) &&
+        apply.hubTitle is string && apply.hubTitle.size() <= 80 &&
+        apply.hubDescription is string && apply.hubDescription.size() <= 300 &&
+        apply.closedMessage is string && apply.closedMessage.size() <= 300 &&
+        apply.tracks is list && apply.tracks.size() <= 6 && (apply.tracks.size() == 0 || apply.tracks[0] is map);
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'brand', 'theme', 'navigation', 'home', 'footer',
+          'rules', 'vote', 'staff', 'apply', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'brand', 'theme', 'navigation', 'home', 'footer',
+          'rules', 'vote', 'staff', 'apply', 'updatedAt', 'updatedBy'
+        ]) &&
+        isValidBrandMap(data.brand) &&
+        isValidThemeMap(data.theme) &&
+        isValidNavigationMap(data.navigation) &&
+        isValidHomeMap(data.home) &&
+        isValidFooterMap(data.footer) &&
+        isValidRulesMap(data.rules) &&
+        isValidVoteMap(data.vote) &&
+        isValidStaffMap(data.staff) &&
+        isValidApplyMap(data.apply) &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy);
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll([
+          'id', 'applicantUid', 'trackId', 'trackTitle', 'username',
+          'discordTag', 'age', 'portfolioOrChannel', 'motivation',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'applicantUid', 'trackId', 'trackTitle', 'username',
+          'discordTag', 'age', 'portfolioOrChannel', 'motivation',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 40 &&
+        isValidId(data.applicantUid) &&
+        data.trackId in ['helper', 'media', 'builder'] &&
+        data.trackTitle is string && data.trackTitle.size() >= 1 && data.trackTitle.size() <= 60 &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 32 &&
+        data.discordTag is string && data.discordTag.size() >= 2 && data.discordTag.size() <= 64 &&
+        data.age is string && data.age.size() >= 1 && data.age.size() <= 10 &&
+        data.portfolioOrChannel is string && data.portfolioOrChannel.size() <= 300 &&
+        data.motivation is string && data.motivation.size() >= 20 && data.motivation.size() <= 1500 &&
+        data.status in ['PENDING', 'APPROVED', 'DECLINED'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 1. Connectivity probe used at app startup
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // 2. Singleton Owner Claim: strictly first verified account wins, immutable forever
+    match /system/owner {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isVerifiedSignedIn() &&
+        isValidOwnerClaim(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().claimedAt == request.time &&
+        !exists(/databases/$(database)/documents/system/owner);
+      allow update, delete: if false;
+    }
+
+    // 3. User Profiles (PII isolated strictly to self or Site Owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwnerOf(userId) || isSiteOwner());
+      allow list: if isSiteOwner();
+      allow create: if isValidId(userId) &&
+        isOwnerOf(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().role == 'member' ||
+          (
+            incoming().role == 'owner' &&
+            existsAfter(/databases/$(database)/documents/system/owner) &&
+            getAfter(/databases/$(database)/documents/system/owner).data.ownerUid == request.auth.uid
+          )
+        );
+      allow update: if isValidId(userId) &&
+        isVerifiedSignedIn() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwnerOf(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])) ||
+          (isSiteOwner() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // 4. Live Public Website Configuration (public read for visitors; write exclusively by Site Owner)
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow list: if false;
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        isValidSiteConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().updatedBy == request.auth.uid &&
+        isSiteOwner();
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        isValidSiteConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brand', 'theme', 'navigation', 'home', 'footer',
+          'rules', 'vote', 'staff', 'apply', 'updatedAt', 'updatedBy'
+        ]) &&
+        isSiteOwner();
+      allow delete: if isValidId(configId) && configId == 'main' && isSiteOwner();
+    }
+
+    // 5. Recruitment Applications (owner reads all & updates status; applicant creates & views own)
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) &&
+        isVerifiedSignedIn() &&
+        (existing().applicantUid == request.auth.uid || isSiteOwner());
+      allow list: if isVerifiedSignedIn() &&
+        (resource.data.applicantUid == request.auth.uid || isSiteOwner());
+      allow create: if isValidId(applicationId) &&
+        isVerifiedSignedIn() &&
+        isValidApplication(incoming()) &&
+        incoming().applicantUid == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(applicationId) &&
+        isVerifiedSignedIn() &&
+        isValidApplication(incoming()) &&
+        incoming().applicantUid == existing().applicantUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isSiteOwner();
+      allow delete: if isValidId(applicationId) && isSiteOwner();
+    }
+  }
+}

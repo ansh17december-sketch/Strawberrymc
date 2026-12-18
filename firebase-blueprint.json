@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "OwnerClaim": {
+      "title": "OwnerClaim",
+      "description": "Immutable record identifying the first authenticated user who claimed network ownership.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerDisplayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "ownerDisplayName", "claimedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered player or network owner account profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "role", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Owner-editable configuration controlling all StrawberryMC website content, branding, theme, links, rules, vote portals, staff roster, and recruitment tracks.",
+      "type": "object",
+      "properties": {
+        "brand": { "type": "object" },
+        "theme": { "type": "object" },
+        "navigation": { "type": "object" },
+        "home": { "type": "object" },
+        "footer": { "type": "object" },
+        "rules": { "type": "object" },
+        "vote": { "type": "object" },
+        "staff": { "type": "object" },
+        "apply": { "type": "object" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": [
+        "brand",
+        "theme",
+        "navigation",
+        "home",
+        "footer",
+        "rules",
+        "vote",
+        "staff",
+        "apply",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "StaffApplication": {
+      "title": "StaffApplication",
+      "description": "Staff, Media, or Builder application submitted by a signed-in player and reviewed by the Owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "applicantUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackId": {
+          "type": "string",
+          "enum": ["helper", "media", "builder"]
+        },
+        "trackTitle": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "discordTag": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "age": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "portfolioOrChannel": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "motivation": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "DECLINED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "applicantUid",
+        "trackId",
+        "trackTitle",
+        "username",
+        "discordTag",
+        "age",
+        "portfolioOrChannel",
+        "motivation",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/system/owner": {
+      "schema": { "$ref": "#/entities/OwnerClaim" },
+      "description": "Singleton claim document locking ownership to the first authenticated user."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles with owner/member RBAC role."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Live website customization payload managed exclusively by the Owner."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/StaffApplication" },
+      "description": "Player recruitment applications submitted for Owner review."
+    }
+  }
+}
